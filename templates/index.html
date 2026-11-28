@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Waveform Visualiser</title>
+</head>
+<body>
+    <h1>Waveform Visualiser</h1>
+
+    <button id="render-btn">Render</button>
+    <p id="status-text"></p>
+
+    <div id="video-section">
+        {% if video_filename %}
+            <h2>Latest render</h2>
+            <video width="640" controls>
+                <source src="/output/{{ video_filename }}" type="video/mp4">
+            </video>
+            <p><a href="/output/{{ video_filename }}" download>Download video</a></p>
+        {% else %}
+            <p>No render yet. Click Render to create one.</p>
+        {% endif %}
+    </div>
+
+    <script>
+        const renderBtn = document.getElementById("render-btn");
+        const statusText = document.getElementById("status-text");
+        let pollTimer = null;
+
+        renderBtn.addEventListener("click", () => {
+            renderBtn.disabled = true;
+            statusText.textContent = "Starting render...";
+            fetch("/render", { method: "POST" }).then(() => {
+                pollTimer = setInterval(checkStatus, 1000);
+            });
+        });
+
+        function checkStatus() {
+            fetch("/status")
+                .then(response => response.json())
+                .then(data => {
+                    statusText.textContent = data.progress || "Rendering...";
+                    if (!data.running) {
+                        clearInterval(pollTimer);
+                        statusText.textContent = "Done. Reloading...";
+                        location.reload();
+                    }
+                });
+        }
+
+        // If you refresh the page mid-render, pick up where it left off.
+        window.addEventListener("DOMContentLoaded", () => {
+            fetch("/status").then(r => r.json()).then(data => {
+                if (data.running) {
+                    renderBtn.disabled = true;
+                    statusText.textContent = data.progress || "Rendering...";
+                    pollTimer = setInterval(checkStatus, 1000);
+                }
+            });
+        });
+    </script>
+</body>
+</html>
